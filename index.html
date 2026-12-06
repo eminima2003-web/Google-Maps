@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Google Maps</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
+      background: #000000;
+      color: #ffffff;
+      overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .screen-fade {
+      animation: fadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.985); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .ios-alert-backdrop {
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      animation: alertBgIn 0.2s ease forwards;
+    }
+
+    .ios-alert-box {
+      width: 270px;
+      background: rgba(242, 242, 247, 0.96);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 14px;
+      color: #000000;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      animation: alertPop 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes alertBgIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes alertPop {
+      from { opacity: 0; transform: scale(1.12); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .ios-alert-btn {
+      border-top: 0.5px solid rgba(60, 60, 67, 0.29);
+      color: #007aff;
+      font-size: 17px;
+      font-weight: 500;
+      padding: 11px 16px;
+      width: 100%;
+      text-align: center;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .ios-alert-btn:active {
+      background: rgba(0, 0, 0, 0.08);
+    }
+
+    .pink-outline-btn {
+      border: 1.5px solid #ff1f5a;
+      background: rgba(255, 31, 90, 0.06);
+      color: #ff1f5a;
+      box-shadow: 0 0 18px rgba(255, 31, 90, 0.14);
+      transition: transform 0.16s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .pink-outline-btn:active {
+      transform: scale(0.97);
+      background: rgba(255, 31, 90, 0.16);
+    }
+
+    .hs-login-card {
+      background: rgba(17, 19, 22, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .hs-title-glow {
+      color: #16f287;
+      text-shadow: 0 0 18px rgba(22, 242, 135, 0.55);
+    }
+
+    .hs-green-btn {
+      background: #14eb82;
+      color: #041a0d;
+      box-shadow: 0 0 24px rgba(20, 235, 130, 0.38);
+      transition: transform 0.16s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+
+    .hs-green-btn:active {
+      transform: scale(0.98);
+      opacity: 0.92;
+    }
+  </style>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#000000" />
+</head>
+<body class="min-h-screen flex items-center justify-center bg-[#000000]">
+
+  <!-- ============ SCREEN 0: ERROR (WHEN BLOCKED BY ADMIN) ============ -->
+  <div id="screen-error" class="hidden fixed inset-0 z-50 bg-[#000000] flex flex-col items-center justify-center p-6 text-center">
+    <div class="w-16 h-16 rounded-2xl bg-rose-500/15 border border-rose-500/40 flex items-center justify-center text-rose-500 mb-4">
+      <i data-lucide="shield-alert" class="w-8 h-8"></i>
+    </div>
+    <div class="mono text-3xl font-extrabold tracking-widest text-rose-500">ERROR</div>
+    <p class="text-xs text-zinc-400 mt-2 max-w-[260px]">
+      Доступ для вашего ID (<span id="err-id-label" class="mono text-white font-bold"></span>) заблокирован.
+    </p>
+    <button id="error-retry-btn" class="mt-6 px-5 py-2.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/15 text-white">
+      Проверить снова
+    </button>
+  </div>
+
+  <!-- ============ SCREEN 1: HS ACTIVATOR LOGIN (GREEN CONSTELLATION DESIGN) ============ -->
+  <div id="screen-login" class="relative w-full max-w-[430px] min-h-screen bg-[#060908] flex flex-col items-center justify-between p-5 overflow-hidden screen-fade">
+    <canvas id="bg-constellation" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+    <!-- Top ID & Admin bar -->
+    <div class="relative z-10 w-full flex items-center justify-between gap-2 pt-1">
+      <button id="id-pill-btn" class="px-3 py-1.5 rounded-full text-[11px] font-bold bg-white/5 border border-white/10 text-zinc-200 flex items-center gap-1.5 hover:border-[#16f287]/50">
+        <span class="w-2 h-2 rounded-full bg-[#16f287] animate-pulse"></span>
+        <span>ID: <span id="user-id-display" class="mono text-white">---</span></span>
+      </button>
+
+      <button id="open-admin-btn" class="hidden px-3 py-1.5 rounded-full text-[11px] font-bold bg-[#16f287]/15 border border-[#16f287]/40 text-[#16f287] flex items-center gap-1">
+        <i data-lucide="users" class="w-3.5 h-3.5"></i>
+        <span>Админ (<span id="admin-online-badge">1</span>)</span>
+      </button>
+    </div>
+
+    <!-- Center Login Card (like screenshot) -->
+    <div class="relative z-10 w-full max-w-[340px] hs-login-card rounded-3xl p-6 text-center my-auto">
+      <div class="w-14 h-14 mx-auto rounded-2xl flex items-center justify-center mb-4" style="background: rgba(22, 242, 135, 0.12); border: 1px solid rgba(22, 242, 135, 0.25); box-shadow: 0 0 24px rgba(22, 242, 135, 0.2);">
+        <i data-lucide="gamepad-2" class="w-7 h-7 text-[#16f287]"></i>
+      </div>
+
+      <h1 class="text-2xl font-extrabold tracking-wide hs-title-glow">HS ACTIVATOR</h1>
+      <p class="text-xs text-zinc-400 mt-1 mb-6">Painel Exclusivo</p>
+
+      <form id="hs-login-form" class="space-y-3.5 text-left">
+        <div class="relative">
+          <i data-lucide="lock" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input
+            id="hs-pass-input"
+            type="password"
+            autocomplete="off"
+            placeholder="Senha de acesso"
+            class="w-full rounded-xl pl-10 pr-4 py-3 text-sm bg-[#1b1e23] border border-[#16f287]/35 text-white placeholder-zinc-500 outline-none focus:border-[#16f287]"
+          />
+        </div>
+
+        <div id="hs-login-error" class="hidden text-xs text-rose-400 font-medium text-center">
+          Senha incorreta
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-xl font-bold text-sm hs-green-btn flex items-center justify-center gap-2">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span>Entrar</span>
+        </button>
+      </form>
+    </div>
+
+    <div class="relative z-10 pb-2"></div>
+  </div>
+
+  <!-- ============ ADMIN PANEL (ONLY FOR ADMIN ID) ============ -->
+  <div id="screen-admin" class="hidden w-full max-w-[430px] min-h-screen bg-[#000000] text-white flex flex-col p-5 space-y-4 screen-fade">
+    <div class="flex items-center justify-between">
+      <div>
+        <div class="text-base font-extrabold tracking-wide text-[#16f287]">АДМИН-ПАНЕЛЬ</div>
+        <div class="text-[11px] text-zinc-400">Управление пользователями и доступом</div>
+      </div>
+      <button id="close-admin-btn" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10">Закрыть</button>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2 text-center">
+      <div class="rounded-2xl p-3 bg-white/5 border border-white/10">
+        <div class="text-[10px] text-zinc-400 uppercase">Онлайн в приложении</div>
+        <div id="stat-online-count" class="mono text-xl font-extrabold text-emerald-400">1</div>
+      </div>
+      <div class="rounded-2xl p-3 bg-white/5 border border-white/10">
+        <div class="text-[10px] text-zinc-400 uppercase">Всего ID</div>
+        <div id="stat-total-ids" class="mono text-xl font-extrabold text-white">1</div>
+      </div>
+    </div>
+
+    <div class="rounded-2xl p-3 bg-white/5 border border-white/10 text-[11px] text-zinc-400 flex items-center justify-between gap-2">
+      <span id="cloud-status-text" class="truncate">Локальный режим (для сети нужен Firebase URL)</span>
+      <button id="refresh-admin-btn" class="px-2.5 py-1 rounded-lg bg-white/10 text-white font-semibold flex-shrink-0">Обновить</button>
+    </div>
+
+    <div id="admin-users-list" class="space-y-2 flex-1 overflow-y-auto max-h-[60vh] pr-0.5"></div>
+  </div>
+
+  <!-- ============ ID SWITCH MODAL ============ -->
+  <div id="id-modal" class="hidden fixed inset-0 z-50 ios-alert-backdrop flex items-center justify-center p-4">
+    <div class="w-full max-w-[320px] rounded-2xl bg-[#14161d] border border-white/15 p-5 space-y-3 text-white shadow-2xl">
+      <div class="text-sm font-bold">Введите ваш ID</div>
+      <p class="text-[11px] text-zinc-400">Введите ваш персональный ID.</p>
+      <input id="id-modal-input" type="text" inputmode="numeric" placeholder="Введите ID..." class="w-full rounded-xl px-3.5 py-2.5 text-sm mono bg-black/50 border border-white/15 outline-none focus:border-[#16f287]" />
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button id="id-modal-cancel" class="py-2.5 rounded-xl text-xs font-bold bg-white/10">Отмена</button>
+        <button id="id-modal-save" class="py-2.5 rounded-xl text-xs font-bold bg-[#16f287] text-black">Войти</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SCREEN 2: HS PESCOÇO ============ -->
+  <div id="screen-rule" class="hidden w-full max-w-[430px] min-h-screen bg-[#000000] text-white flex flex-col justify-between p-5 screen-fade">
+    <div class="pt-6">
+      <div id="open-hs-btn" class="w-full rounded-2xl px-4 py-4 flex items-center justify-between cursor-pointer hover:bg-white/5 active:bg-white/10 transition-colors border border-white/10 shadow-sm">
+        <div class="flex items-center gap-3.5">
+          <div class="w-10 h-10 rounded-xl bg-pink-500/15 flex items-center justify-center text-pink-500">
+            <i data-lucide="box" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="text-sm font-extrabold tracking-wide text-[#22c55e]">HS PESCOÇO</div>
+            <div class="text-xs text-zinc-400 mt-0.5">1 replacement rules</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 text-zinc-400">
+          <i data-lucide="key-round" class="w-4 h-4"></i>
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </div>
+      </div>
+    </div>
+
+    <div class="pb-4 flex justify-center">
+      <button id="back-to-login" class="text-xs text-zinc-600 hover:text-zinc-400">← Назад</button>
+    </div>
+  </div>
+
+  <!-- ============ SCREEN 3 & 4: ATIVAR HS / DESATIVAR HS ============ -->
+  <div id="screen-hs" class="hidden w-full max-w-[430px] min-h-screen bg-[#000000] text-white flex flex-col justify-between p-5 screen-fade">
+    <div class="pt-4 space-y-6">
+      <div class="flex items-center gap-2 text-xs font-semibold text-[#ff1f5a]">
+        <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+        <span>Set permanently</span>
+      </div>
+
+      <div class="space-y-3.5 pt-2">
+        <button id="btn-ativar-hs" class="w-full py-3.5 px-4 rounded-xl pink-outline-btn flex items-center justify-center gap-2.5 text-xs font-extrabold tracking-widest uppercase">
+          <i data-lucide="shield-check" class="w-4 h-4"></i>
+          <span>ATIVAR HS</span>
+        </button>
+
+        <button id="btn-desativar-hs" class="hidden w-full py-3.5 px-4 rounded-xl pink-outline-btn flex items-center justify-center gap-2.5 text-xs font-extrabold tracking-widest uppercase">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          <span>DESATIVAR HS</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="pb-4 flex justify-center">
+      <button id="back-to-rule" class="text-xs text-zinc-600 hover:text-zinc-400">← Назад</button>
+    </div>
+  </div>
+
+  <!-- ============ iOS STYLE ALERT 1 (Done / OK) ============ -->
+  <div id="ios-alert" class="hidden fixed inset-0 z-50 ios-alert-backdrop flex items-center justify-center p-4">
+    <div class="ios-alert-box">
+      <div class="px-4 pt-5 pb-4 text-center">
+        <div id="ios-alert-title" class="text-[17px] font-bold leading-snug">Done</div>
+        <div id="ios-alert-msg" class="text-[13px] mt-1 leading-snug text-black/80">HS ativado com sucesso</div>
+      </div>
+      <button id="ios-alert-ok" class="ios-alert-btn">OK</button>
+    </div>
+  </div>
+
+  <!-- ============ iOS STYLE ALERT 2 (Free Fire -> Free Fire MAX, NO Cancelar) ============ -->
+  <div id="ios-game-alert" class="hidden fixed inset-0 z-50 ios-alert-backdrop flex items-center justify-center p-4">
+    <div class="ios-alert-box">
+      <div class="px-4 pt-5 pb-4 text-center">
+        <div class="text-[17px] font-bold leading-snug">Launch Game</div>
+        <div class="text-[13px] mt-1 leading-snug text-black/80">Escolha o jogo</div>
+      </div>
+      <a href="intent://launch#Intent;package=com.dts.freefireth;scheme=freefire;end" target="_top" class="ios-alert-btn block no-underline font-semibold">Free Fire</a>
+      <a href="intent://launch#Intent;package=com.dts.freefiremax;scheme=freefire;end" target="_top" class="ios-alert-btn block no-underline font-semibold">Free Fire MAX</a>
+    </div>
+  </div>
+
+  <script>
+    const FIREBASE_DB_URL = "";
+    const ADMIN_ID = "1000000";
+
+    function generateSecretNot67(idStr) {
+      let sum = 0;
+      for (let i = 0; i < idStr.length; i++) sum = (sum * 31 + idStr.charCodeAt(i)) % 997;
+      let num = (sum % 99) + 1;
+      if (num === 67) num = 68;
+      return num;
+    }
+
+    function getOrCreateMyId() {
+      try {
+        let id = localStorage.getItem("gm_user_id");
+        if (!id) {
+          id = String(Math.floor(100000 + Math.random() * 899999));
+          localStorage.setItem("gm_user_id", id);
+        }
+        return id;
+      } catch (e) {
+        return String(Math.floor(100000 + Math.random() * 899999));
+      }
+    }
+
+    function loadLocalUsers() {
+      try {
+        const raw = localStorage.getItem("gm_users_db");
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return {};
+    }
+
+    function saveLocalUsers(db) {
+      try {
+        localStorage.setItem("gm_users_db", JSON.stringify(db));
+      } catch (e) {}
+    }
+
+    let myId = getOrCreateMyId();
+    let usersDb = loadLocalUsers();
+    let hsExpanded = false;
+    let pendingOkAction = null;
+
+    const screenError = document.getElementById("screen-error");
+    const screenLogin = document.getElementById("screen-login");
+    const screenAdmin = document.getElementById("screen-admin");
+    const screenRule = document.getElementById("screen-rule");
+    const screenHs = document.getElementById("screen-hs");
+
+    const btnAtivar = document.getElementById("btn-ativar-hs");
+    const btnDesativar = document.getElementById("btn-desativar-hs");
+
+    const iosAlert = document.getElementById("ios-alert");
+    const iosAlertTitle = document.getElementById("ios-alert-title");
+    const iosAlertMsg = document.getElementById("ios-alert-msg");
+    const iosAlertOk = document.getElementById("ios-alert-ok");
+    const iosGameAlert = document.getElementById("ios-game-alert");
+
+    async function fbCall(path, method = "GET", body = null) {
+      const base = FIREBASE_DB_URL.trim().replace(/\/+$/, "");
+      if (!base) return null;
+      const opts = { method, headers: { "Content-Type": "application/json" } };
+      if (body !== null) opts.body = JSON.stringify(body);
+      const res = await fetch(`${base}${path}.json`, opts);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return await res.json();
+    }
+
+    function getMyUnlockCode() {
+      if (myId === ADMIN_ID) return "67";
+      const rec = usersDb[myId];
+      if (rec && rec.code !== undefined && String(rec.code) !== "67") return String(rec.code);
+      return String(generateSecretNot67(myId));
+    }
+
+    function isMyIdBlocked() {
+      if (myId === ADMIN_ID) return false;
+      return !!(usersDb[myId] && usersDb[myId].blocked === true);
+    }
+
+    async function syncPresenceAndCheckBlock() {
+      const now = Date.now();
+      if (!usersDb[myId]) {
+        usersDb[myId] = {
+          id: myId,
+          code: myId === ADMIN_ID ? 67 : generateSecretNot67(myId),
+          blocked: false,
+          lastSeen: now
+        };
+      } else {
+        usersDb[myId].lastSeen = now;
+      }
+      saveLocalUsers(usersDb);
+
+      const base = FIREBASE_DB_URL.trim().replace(/\/+$/, "");
+      if (base) {
+        try {
+          await fbCall(`/users/${encodeURIComponent(myId)}`, "PATCH", {
+            id: myId,
+            code: usersDb[myId].code,
+            lastSeen: now
+          });
+          const all = await fbCall("/users", "GET");
+          if (all && typeof all === "object") {
+            usersDb = all;
+            saveLocalUsers(usersDb);
+          }
+        } catch (e) {}
+      }
+
+      updateHeaderForId();
+      if (isMyIdBlocked()) {
+        document.getElementById("err-id-label").textContent = myId;
+        screenError.classList.remove("hidden");
+      } else {
+        screenError.classList.add("hidden");
+      }
+    }
+
+    function countOnlineUsers() {
+      const now = Date.now();
+      return Object.values(usersDb).filter(u => u && typeof u.lastSeen === "number" && (now - u.lastSeen) < 35000).length || 1;
+    }
+
+    function updateHeaderForId() {
+      document.getElementById("user-id-display").textContent = myId;
+      const adminBtn = document.getElementById("open-admin-btn");
+      if (myId === ADMIN_ID) {
+        adminBtn.classList.remove("hidden");
+        document.getElementById("admin-online-badge").textContent = countOnlineUsers();
+      } else {
+        adminBtn.classList.add("hidden");
+      }
+    }
+
+    function showOnly(el) {
+      [screenLogin, screenAdmin, screenRule, screenHs].forEach(s => s.classList.add("hidden"));
+      el.classList.remove("hidden");
+    }
+
+    // Password Login Submit
+    document.getElementById("hs-login-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pass = document.getElementById("hs-pass-input").value.trim();
+      const errEl = document.getElementById("hs-login-error");
+      errEl.classList.add("hidden");
+
+      if (isMyIdBlocked()) return;
+
+      const expected = getMyUnlockCode();
+      const valid = (myId === ADMIN_ID && pass === "67") || (myId !== ADMIN_ID && pass !== "67" && pass === expected);
+
+      if (valid) {
+        showOnly(screenRule);
+      } else {
+        errEl.classList.remove("hidden");
+      }
+    });
+
+    // ID Switch Modal
+    const idModal = document.getElementById("id-modal");
+    const idModalInput = document.getElementById("id-modal-input");
+    document.getElementById("id-pill-btn").addEventListener("click", () => {
+      idModalInput.value = myId;
+      idModal.classList.remove("hidden");
+    });
+    document.getElementById("id-modal-cancel").addEventListener("click", () => idModal.classList.add("hidden"));
+    document.getElementById("id-modal-save").addEventListener("click", async () => {
+      const entered = idModalInput.value.trim();
+      if (!entered) return;
+      myId = entered;
+      try { localStorage.setItem("gm_user_id", myId); } catch (e) {}
+      idModal.classList.add("hidden");
+      await syncPresenceAndCheckBlock();
+      document.getElementById("hs-pass-input").value = "";
+      document.getElementById("hs-login-error").classList.add("hidden");
+    });
+
+    // Admin Panel (ID 1000000)
+    function renderAdminUsers() {
+      const listEl = document.getElementById("admin-users-list");
+      const allUsers = Object.values(usersDb);
+      document.getElementById("stat-online-count").textContent = countOnlineUsers();
+      document.getElementById("stat-total-ids").textContent = allUsers.length;
+      document.getElementById("cloud-status-text").textContent = FIREBASE_DB_URL.trim()
+        ? "Firebase подключён (онлайн и блок работают для всех)"
+        : "Локальный режим (добавьте FIREBASE_DB_URL для других устройств)";
+
+      const now = Date.now();
+      listEl.innerHTML = allUsers.map(u => {
+        const isAdminRow = u.id === ADMIN_ID;
+        const isOnline = typeof u.lastSeen === "number" && (now - u.lastSeen) < 35000;
+        const blocked = !!u.blocked;
+        return `
+          <div class="rounded-2xl p-3 bg-white/5 border border-white/10 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full ${isOnline ? "bg-emerald-400" : "bg-zinc-600"}"></span>
+                <span class="mono text-xs font-bold truncate">${u.id}</span>
+              </div>
+              <div class="text-[10px] text-zinc-400 mt-0.5">
+                Пароль: <b class="mono text-white">${isAdminRow ? "67" : u.code}</b> • ${blocked ? '<span class="text-rose-400 font-bold">ERROR (Блок)</span>' : (isOnline ? "Онлайн" : "Оффлайн")}
+              </div>
+            </div>
+            ${isAdminRow ? "" : `
+              <button data-block-id="${u.id}" class="px-3 py-1.5 rounded-xl text-[10px] font-bold ${blocked ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40" : "bg-rose-500/20 text-rose-400 border border-rose-500/40"}">
+                ${blocked ? "Разблокировать" : "Блок (ERROR)"}
+              </button>
+            `}
+          </div>
+        `;
+      }).join("");
+
+      listEl.querySelectorAll("button[data-block-id]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const uid = btn.dataset.blockId;
+          if (!usersDb[uid]) return;
+          usersDb[uid].blocked = !usersDb[uid].blocked;
+          saveLocalUsers(usersDb);
+          if (FIREBASE_DB_URL.trim()) {
+            try {
+              await fbCall(`/users/${encodeURIComponent(uid)}`, "PATCH", { blocked: usersDb[uid].blocked });
+            } catch (e) {}
+          }
+          renderAdminUsers();
+        });
+      });
+    }
+
+    document.getElementById("open-admin-btn").addEventListener("click", async () => {
+      if (myId !== ADMIN_ID) return;
+      await syncPresenceAndCheckBlock();
+      renderAdminUsers();
+      showOnly(screenAdmin);
+    });
+    document.getElementById("close-admin-btn").addEventListener("click", () => showOnly(screenLogin));
+    document.getElementById("refresh-admin-btn").addEventListener("click", async () => {
+      await syncPresenceAndCheckBlock();
+      renderAdminUsers();
+    });
+    document.getElementById("error-retry-btn").addEventListener("click", () => syncPresenceAndCheckBlock());
+
+    // Screen 2 -> Screen 3 -> Alert 1 -> Alert 2 (Free Fire / Free Fire MAX)
+    document.getElementById("open-hs-btn").addEventListener("click", () => {
+      hsExpanded = false;
+      btnDesativar.classList.add("hidden");
+      showOnly(screenHs);
+    });
+    document.getElementById("back-to-login").addEventListener("click", () => showOnly(screenLogin));
+    document.getElementById("back-to-rule").addEventListener("click", () => showOnly(screenRule));
+
+    function openIosAlert(title, msg, onOk) {
+      iosAlertTitle.textContent = title;
+      iosAlertMsg.textContent = msg;
+      pendingOkAction = onOk;
+      iosAlert.classList.remove("hidden");
+    }
+
+    iosAlertOk.addEventListener("click", () => {
+      iosAlert.classList.add("hidden");
+      const cb = pendingOkAction;
+      pendingOkAction = null;
+      if (typeof cb === "function") cb();
+    });
+
+    btnAtivar.addEventListener("click", () => {
+      if (!hsExpanded) {
+        hsExpanded = true;
+        btnDesativar.classList.remove("hidden");
+        return;
+      }
+      openIosAlert("Done", "HS ativado com sucesso", () => {
+        iosGameAlert.classList.remove("hidden");
+      });
+    });
+
+    btnDesativar.addEventListener("click", () => {
+      openIosAlert("Done", "HS desativado com sucesso", () => {
+        iosGameAlert.classList.remove("hidden");
+      });
+    });
+
+    // Green constellation particle background
+    (function initConstellation() {
+      const canvas = document.getElementById("bg-constellation");
+      const ctx = canvas.getContext("2d");
+      let w = 0, h = 0;
+      const pts = Array.from({ length: 34 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        vx: (Math.random() - 0.5) * 0.0005,
+        vy: (Math.random() - 0.5) * 0.0005
+      }));
+
+      function resize() {
+        w = canvas.width = canvas.offsetWidth || 400;
+        h = canvas.height = canvas.offsetHeight || 700;
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      function tick() {
+        ctx.clearRect(0, 0, w, h);
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          p.x = (p.x + p.vx + 1) % 1;
+          p.y = (p.y + p.vy + 1) % 1;
+          const px = p.x * w, py = p.y * h;
+          ctx.fillStyle = "rgba(22, 242, 135, 0.55)";
+          ctx.beginPath();
+          ctx.arc(px, py, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+
+          for (let j = i + 1; j < pts.length; j++) {
+            const q = pts[j];
+            const qx = q.x * w, qy = q.y * h;
+            const d = Math.hypot(px - qx, py - qy);
+            if (d < 110) {
+              ctx.strokeStyle = `rgba(22, 242, 135, ${(1 - d / 110) * 0.22})`;
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(px, py);
+              ctx.lineTo(qx, qy);
+              ctx.stroke();
+            }
+          }
+        }
+        requestAnimationFrame(tick);
+      }
+      tick();
+    })();
+
+    syncPresenceAndCheckBlock();
+    setInterval(syncPresenceAndCheckBlock, 10000);
+    if (window.lucide) lucide.createIcons();
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>
